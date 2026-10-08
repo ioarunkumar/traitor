@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // BADLO: apni admin email yaha daalo
+    function isAdmin() {
+      return request.auth != null && request.auth.token.get('email', '') == 'ADMIN_EMAIL@example.com';
+    }
+    function signedIn() { return request.auth != null; }
+
+    match /game/{d} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /teams/{id} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (signedIn()
+        && resource.data.locked == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members.size() <= 5);
+    }
+    match /players/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == null && request.resource.data.score == 0;
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ready', 'answers', 'power', 'used', 'vote', 'dis']));
+      allow delete: if isAdmin();
+    }
+    match /disrupt/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if signedIn()
+        && request.resource.data.keys().hasOnly(['r', 'at', 'from'])
+        && request.resource.data.from == request.auth.uid
+        && get(/databases/$(db)/documents/players/$(request.auth.uid)).data.role == 'traitor';
+      allow delete: if isAdmin();
+    }
+  }
+}
