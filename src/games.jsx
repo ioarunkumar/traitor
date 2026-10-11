@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ok } from "./puzzles";
 import { sfx } from "./sfx";
+import SudokuGame from "./SudokuGame";
 
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 const shuf = (a) => [...a].sort(() => Math.random() - 0.5);
@@ -197,6 +198,347 @@ function Hack({ p, onSolve }) {
       <div className="max-h-24 space-y-1 overflow-y-auto border-t border-white/10 pt-2 text-white/60">
         {log.map((l, i) => <p key={i} className="text-[11px]">&gt; {l}</p>)}
       </div>
+    </div>
+  );
+}
+
+function Hangman({ p, onSolve }) {
+  const categories = {
+    CASTLE: "BUILDING",
+    BANANA: "FRUIT",
+    TURTLE: "ANIMAL",
+    WINDOW: "HOUSEHOLD OBJECT",
+    ROCKET: "SPACE TRAVEL",
+    GUITAR: "INSTRUMENT",
+    PLANET: "SPACE",
+    DESERT: "LANDSCAPE",
+    PENCIL: "STATIONERY",
+    JUNGLE: "NATURE"
+  };
+  // Shuffled deck so every word is played once before any word repeats.
+  const [deck, setDeck] = useState(() => {
+    const shuffled = shuf(p.words);
+    return { word: shuffled[0], remaining: shuffled.slice(1) };
+  });
+  const word = deck.word;
+  const [guessed, setGuessed] = useState([]);
+  const [message, setMessage] = useState("");
+  const [completed, setCompleted] = useState(false);
+  const mistakes = guessed.filter((letter) => !word.includes(letter)).length;
+  const maxMistakes = p.maxMistakes || 6;
+  const lost = mistakes >= maxMistakes;
+
+  const guess = (letter) => {
+    if (completed || lost || guessed.includes(letter)) return;
+
+    const nextGuessed = [...guessed, letter];
+    setGuessed(nextGuessed);
+    if ([...word].every((character) => nextGuessed.includes(character))) {
+      setCompleted(true);
+      setMessage("WORD GUESSED — TASK COMPLETE.");
+      sfx.win();
+      onSolve();
+    } else if (!word.includes(letter)) {
+      sfx.bad();
+      setMessage("INCORRECT LETTER.");
+    } else {
+      sfx.tick();
+      setMessage("");
+    }
+  };
+
+  const nextWord = () => {
+    const pool = p.words.filter((candidate) => candidate !== deck.word);
+    const queue = deck.remaining.length ? deck.remaining : shuf(pool.length ? pool : p.words);
+    setDeck({ word: queue[0], remaining: queue.slice(1) });
+    setGuessed([]);
+    setMessage("");
+  };
+
+  const bodyParts = [
+    <circle key="head" cx="140" cy="70" r="20" />,
+    <line key="body" x1="140" y1="90" x2="140" y2="150" />,
+    <line key="left-arm" x1="140" y1="110" x2="110" y2="140" />,
+    <line key="right-arm" x1="140" y1="110" x2="170" y2="140" />,
+    <line key="left-leg" x1="140" y1="150" x2="110" y2="190" />,
+    <line key="right-leg" x1="140" y1="150" x2="170" y2="190" />
+  ];
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-[#00f3ff]/30 bg-black/80 p-4 font-mono shadow-2xl sm:p-5">
+      <div className="flex items-center justify-between border-b border-[#00f3ff]/20 pb-2 text-xs uppercase">
+        <span className="font-bold tracking-widest text-[#00f3ff]">Hangman · Medium</span>
+        <span className={lost ? "font-bold text-[#ff0055]" : "text-white/70"}>
+          MISSES: {mistakes}/{maxMistakes}
+        </span>
+      </div>
+
+      <svg className="mx-auto h-40 w-32" viewBox="0 0 200 250" role="img" aria-label="Hangman drawing">
+        <g fill="none" stroke="#00f3ff" strokeWidth="4" strokeLinecap="round">
+          <line x1="20" y1="230" x2="100" y2="230" />
+          <line x1="60" y1="230" x2="60" y2="20" />
+          <line x1="60" y1="20" x2="140" y2="20" />
+          <line x1="140" y1="20" x2="140" y2="50" />
+          {bodyParts.slice(0, mistakes)}
+        </g>
+      </svg>
+
+      <p className="text-center text-xs uppercase tracking-wider text-white/60">
+        Category: <span className="font-bold text-[#ffd700]">{categories[word] || "WORD"}</span>
+      </p>
+      <p className="min-h-10 text-center text-2xl font-bold tracking-[0.3em] text-bone sm:text-3xl">
+        {[...word].map((letter, index) => (
+          <span key={index} className="mx-0.5 inline-block border-b-2 border-[#00f3ff]/60 px-1">
+            {guessed.includes(letter) || lost ? letter : "_"}
+          </span>
+        ))}
+      </p>
+
+      {lost && !completed && (
+        <p className="text-center text-xs font-bold uppercase text-[#ff0055]">
+          Word missed. Try another word to complete the task.
+        </p>
+      )}
+      {message && <p aria-live="polite" className="text-center text-xs text-[#00f3ff]">{message}</p>}
+
+      {lost && !completed ? (
+        <button
+          className="w-full rounded-lg border border-[#00f3ff]/40 bg-[#00f3ff]/10 p-3 text-xs font-bold uppercase tracking-wider text-[#00f3ff] transition hover:bg-[#00f3ff]/20"
+          onClick={nextWord}
+          type="button"
+        >
+          Try another word
+        </button>
+      ) : (
+        <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-9">
+          {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => {
+            const wasGuessed = guessed.includes(letter);
+            const correct = wasGuessed && word.includes(letter);
+            return (
+              <button
+                key={letter}
+                aria-label={`Guess ${letter}`}
+                className={`rounded-md border p-2 text-xs font-bold transition disabled:opacity-30 ${
+                  correct
+                    ? "border-[#00f3ff]/60 bg-[#00f3ff]/20 text-[#00f3ff]"
+                    : wasGuessed
+                      ? "border-[#ff0055]/40 bg-[#ff0055]/10 text-[#ff0055]"
+                      : "border-white/15 bg-white/5 text-bone hover:border-[#00f3ff]/60 hover:bg-[#00f3ff]/10"
+                }`}
+                disabled={wasGuessed || completed || lost}
+                onClick={() => guess(letter)}
+                type="button"
+              >
+                {letter}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const MASTER_COLORS = [
+  { name: "Red", value: "#e74c3c" },
+  { name: "Blue", value: "#3498db" },
+  { name: "Green", value: "#2ecc71" },
+  { name: "Yellow", value: "#f1c40f" },
+  { name: "Purple", value: "#9b59b6" },
+  { name: "Orange", value: "#e67e22" }
+];
+
+const makeMasterCode = () => Array.from({ length: 4 }, () => Math.floor(Math.random() * MASTER_COLORS.length));
+
+function getMasterFeedback(guess, secret) {
+  const remaining = [...secret];
+  const unmatched = [];
+  let exact = 0;
+  let misplaced = 0;
+
+  guess.forEach((color, index) => {
+    if (color === remaining[index]) {
+      exact++;
+      remaining[index] = -1;
+    } else {
+      unmatched.push(color);
+    }
+  });
+
+  unmatched.forEach((color) => {
+    const index = remaining.indexOf(color);
+    if (index !== -1) {
+      misplaced++;
+      remaining[index] = -1;
+    }
+  });
+
+  return { exact, misplaced };
+}
+
+function Mastermind({ onSolve }) {
+  const [secret, setSecret] = useState(makeMasterCode);
+  const [current, setCurrent] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [message, setMessage] = useState("");
+  const [finished, setFinished] = useState(false);
+  const maxGuesses = 10;
+  const won = finished && history.length > 0 && history[history.length - 1].feedback.exact === secret.length;
+
+  const submitGuess = () => {
+    if (finished) return;
+    if (current.length !== secret.length) {
+      setMessage("Choose four colors before submitting.");
+      return;
+    }
+
+    const feedback = getMasterFeedback(current, secret);
+    const nextHistory = [...history, { guess: current, feedback }];
+    setHistory(nextHistory);
+    setCurrent([]);
+
+    if (feedback.exact === secret.length) {
+      setFinished(true);
+      setMessage(`Code cracked in ${nextHistory.length} ${nextHistory.length === 1 ? "guess" : "guesses"}!`);
+      sfx.win();
+      onSolve();
+    } else if (nextHistory.length === maxGuesses) {
+      setFinished(true);
+      setMessage("No guesses left. Try a new code.");
+      sfx.bad();
+    } else {
+      setMessage(`${feedback.exact} exact, ${feedback.misplaced} misplaced.`);
+      sfx.tick();
+    }
+  };
+
+  const newGame = () => {
+    setSecret(makeMasterCode());
+    setCurrent([]);
+    setHistory([]);
+    setMessage("");
+    setFinished(false);
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-[#00f3ff]/30 bg-black/80 p-3 font-mono shadow-2xl sm:space-y-4 sm:p-5">
+      <div className="flex items-center justify-between border-b border-[#00f3ff]/20 pb-2 text-xs uppercase tracking-wider">
+        <span className="font-bold text-[#00f3ff]">Mastermind</span>
+        <span className="text-white/70">Guesses: {history.length} / {maxGuesses}</span>
+      </div>
+
+      <div className="flex justify-center gap-2 rounded-lg bg-white/10 p-2" aria-label={finished ? "Secret code revealed" : "Secret code hidden"}>
+        {secret.map((color, index) => (
+          <span
+            key={index}
+            aria-label={finished ? MASTER_COLORS[color].name : "Hidden color"}
+            className="grid h-7 w-7 place-items-center rounded-full border border-white/20 text-sm font-bold text-bone sm:h-8 sm:w-8"
+            style={{ backgroundColor: finished ? MASTER_COLORS[color].value : "#617078" }}
+          >
+            {finished ? "" : "?"}
+          </span>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10px] text-white/60">
+        <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-green-500" /> Right color + position</span>
+        <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-yellow-400" /> Right color, wrong position</span>
+        <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-red-500" /> Wrong color</span>
+      </div>
+
+      <div aria-label="Guess board" className="mx-auto w-fit max-w-full space-y-1 rounded-lg bg-white/10 p-2">
+        {Array.from({ length: maxGuesses }, (_, rowIndex) => {
+          const played = history[rowIndex];
+          const active = !finished && rowIndex === history.length;
+          const colors = played?.guess || (active ? current : []);
+
+          return (
+            <div key={rowIndex} className={`flex items-center gap-2 rounded-md px-1 py-1 sm:gap-3 ${active ? "ring-1 ring-[#00f3ff]" : "opacity-60"}`}>
+              <div className="flex gap-1 sm:gap-1.5">
+                {Array.from({ length: 4 }, (_, slot) => (
+                  <span
+                    key={slot}
+                    className="h-6 w-6 rounded-full border-2 border-white/30 bg-black/30 sm:h-8 sm:w-8"
+                    style={colors[slot] === undefined ? undefined : { backgroundColor: MASTER_COLORS[colors[slot]].value }}
+                    aria-label={colors[slot] === undefined ? "Empty peg" : MASTER_COLORS[colors[slot]].name}
+                  />
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1" aria-label={played ? `${played.feedback.exact} exact, ${played.feedback.misplaced} misplaced` : "No feedback yet"}>
+                {Array.from({ length: 4 }, (_, pin) => (
+                  <i
+                    key={pin}
+                    className={`h-2.5 w-2.5 rounded-full ${
+                      played && pin < played.feedback.exact
+                        ? "bg-green-500"
+                        : played && pin < played.feedback.exact + played.feedback.misplaced
+                          ? "bg-yellow-400"
+                          : played
+                            ? "bg-red-500"
+                            : "bg-black/20"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {finished && !won ? (
+        <button
+          className="w-full rounded-lg border border-[#00f3ff]/40 bg-[#00f3ff]/10 p-2.5 text-xs font-bold uppercase text-[#00f3ff] hover:bg-[#00f3ff]/20"
+          onClick={newGame}
+          type="button"
+        >
+          New code
+        </button>
+      ) : (
+        <>
+          <div className="flex flex-wrap justify-center gap-2" aria-label="Choose a color">
+            {MASTER_COLORS.map((color, index) => (
+              <button
+                key={color.name}
+                aria-label={`Add ${color.name}`}
+                className="h-8 w-8 rounded-full border-2 border-white/70 shadow transition hover:scale-110 disabled:opacity-40 sm:h-9 sm:w-9"
+                disabled={finished || current.length === 4}
+                onClick={() => { setCurrent((guess) => [...guess, index]); setMessage(""); }}
+                style={{ backgroundColor: color.value }}
+                title={color.name}
+                type="button"
+              />
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              className="rounded-lg border border-[#00f3ff]/50 bg-[#00f3ff]/15 p-2 text-[10px] font-bold uppercase text-[#00f3ff] hover:bg-[#00f3ff]/25 disabled:opacity-40"
+              disabled={finished || current.length !== 4}
+              onClick={submitGuess}
+              type="button"
+            >
+              Submit
+            </button>
+            <button
+              className="rounded-lg border border-white/20 bg-white/5 p-2 text-[10px] uppercase text-bone hover:bg-white/10 disabled:opacity-40"
+              disabled={finished || current.length === 0}
+              onClick={() => setCurrent((guess) => guess.slice(0, -1))}
+              type="button"
+            >
+              Undo
+            </button>
+            <button
+              className="rounded-lg border border-white/20 bg-white/5 p-2 text-[10px] uppercase text-bone hover:bg-white/10 disabled:opacity-40"
+              disabled={finished || current.length === 0}
+              onClick={() => { setCurrent([]); setMessage(""); }}
+              type="button"
+            >
+              Clear
+            </button>
+          </div>
+        </>
+      )}
+
+      {message && <p aria-live="polite" className={`text-center text-xs ${finished && won ? "text-[#00f3ff]" : "text-white/70"}`}>{message}</p>}
     </div>
   );
 }
@@ -512,12 +854,132 @@ function Cipher({ p, onSolve }) {
   );
 }
 
+function SlidingPuzzle({ onSolve }) {
+  const createBoard = () => {
+    const next = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+    let previousEmpty = -1;
+    for (let step = 0; step < 80; step++) {
+      const empty = next.indexOf(0);
+      const row = Math.floor(empty / 3), column = empty % 3;
+      const neighbors = [
+        row > 0 ? empty - 3 : -1,
+        row < 2 ? empty + 3 : -1,
+        column > 0 ? empty - 1 : -1,
+        column < 2 ? empty + 1 : -1
+      ].filter((index) => index >= 0 && index !== previousEmpty);
+      const tile = neighbors[Math.floor(Math.random() * neighbors.length)];
+      [next[empty], next[tile]] = [next[tile], next[empty]];
+      previousEmpty = empty;
+    }
+    if (next.every((tile, index) => tile === (index + 1) % 9)) return createBoard();
+    return next;
+  };
+  const [initialBoard, setInitialBoard] = useState(createBoard);
+  const [board, setBoard] = useState(initialBoard);
+  const [moves, setMoves] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const empty = board.indexOf(0);
+  const canMove = (index) =>
+    Math.abs(Math.floor(index / 3) - Math.floor(empty / 3)) +
+    Math.abs((index % 3) - (empty % 3)) === 1;
+
+  const move = (index) => {
+    if (finished || !canMove(index)) return;
+    const next = [...board];
+    [next[index], next[empty]] = [next[empty], next[index]];
+    setBoard(next);
+    setMoves((count) => count + 1);
+    if (next.every((tile, position) => tile === (position + 1) % 9)) {
+      setFinished(true);
+      sfx.win();
+      onSolve();
+    }
+  };
+
+  const reset = (shuffle = false) => {
+    if (shuffle) {
+      const next = createBoard();
+      setInitialBoard(next);
+      setBoard(next);
+    } else {
+      setBoard([...initialBoard]);
+    }
+    setMoves(0);
+    setFinished(false);
+  };
+
+  const onKeyDown = (event) => {
+    const index = {
+      ArrowUp: empty + 3,
+      ArrowDown: empty - 3,
+      ArrowLeft: empty + 1,
+      ArrowRight: empty - 1
+    }[event.key];
+    if (index !== undefined && index >= 0 && index < 9 && canMove(index)) {
+      event.preventDefault();
+      move(index);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-[#00f3ff]/30 bg-[#020409] p-4 text-center">
+      <div>
+        <p className="font-display text-lg font-bold text-[#00f3ff]">Sliding Number Puzzle</p>
+        <p className="font-mono text-[11px] text-white/60">LEVEL 1 · 3 × 3</p>
+      </div>
+      <div
+        role="group"
+        aria-label="Sliding number puzzle board"
+        onKeyDown={onKeyDown}
+        className="mx-auto grid max-w-[18rem] grid-cols-3 gap-2 rounded-xl border border-[#00f3ff]/20 bg-black/60 p-2"
+      >
+        {board.map((tile, index) => (
+          <button
+            key={index}
+            type="button"
+            aria-label={tile ? `Move tile ${tile}` : "Empty space"}
+            disabled={!tile || finished || !canMove(index)}
+            onClick={() => move(index)}
+            className={
+              "aspect-square rounded-lg border text-2xl font-black transition active:scale-95 disabled:cursor-default " +
+              (tile
+                ? "border-[#00f3ff]/50 bg-[#0c3140] text-bone hover:border-[#00f3ff] hover:bg-[#104454] disabled:opacity-100"
+                : "border-white/5 bg-white/[0.03] text-transparent")
+            }
+          >
+            {tile || ""}
+          </button>
+        ))}
+      </div>
+      <p className="font-mono text-xs text-white/70" aria-live="polite">
+        {finished ? `Puzzle solved in ${moves} ${moves === 1 ? "move" : "moves"}!` : `Moves: ${moves} · Tap a neighboring tile or use arrow keys.`}
+      </p>
+      <div className="flex justify-center gap-2">
+        <button
+          type="button"
+          onClick={() => reset(true)}
+          className="rounded-lg border border-[#00f3ff]/50 bg-[#00f3ff]/10 px-3 py-2 font-mono text-[11px] font-bold uppercase text-[#00f3ff] hover:bg-[#00f3ff]/20"
+        >
+          New puzzle
+        </button>
+        <button
+          type="button"
+          onClick={() => reset()}
+          className="rounded-lg border border-white/20 bg-white/5 px-3 py-2 font-mono text-[11px] font-bold uppercase text-bone hover:bg-white/10"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Game({ p, onSolve, jam }) {
   if (!p.type) {
     return <RiddleInput p={p} onSolve={onSolve} />;
   }
 
-  const C = { lights: Lights, hack: Hack, echo: Echo, wires: Wires, swipe: Swipe, align: Align, cipher: Cipher }[p.type] || RiddleInput;
+  const C = { lights: Lights, hack: Hack, hangman: Hangman, mastermind: Mastermind, echo: Echo, wires: Wires, swipe: Swipe, align: Align, cipher: Cipher, sudoku: SudokuGame, slidingPuzzle: SlidingPuzzle }[p.type] || RiddleInput;
   return (
     <div className="relative overflow-hidden rounded-2xl">
       <div className={jam ? "jam" : ""}>

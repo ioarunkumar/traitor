@@ -4,11 +4,12 @@ export const ok = (given, answer) => norm(given) === norm(answer);
 export const PUZZLES = [
   // ================= ROUND 1 =================
   [
-    // Puzzle 1 (Logic Riddle)
+    // Puzzle 1 (Medium Sudoku)
     {
-      q: "1. KHAMOSH LIFT: Ek aadmi roz subah 10th floor office lift se jaata hai. Jab lift me koi aur ho toh seedha 10th floor, lekin jab akela ho toh sirf 7th floor tak jaati hai aur 3 floors stairs se chadhta hai. Aisa kyun?",
-      answer: "Height of the Man",
-      hint: "Woh 10th floor ke lift button tak nahi pahunch pata (short height)."
+      type: "sudoku",
+      answer: "done",
+      difficulty: "medium",
+      q: "MEDIUM SUDOKU: Fill each row, column, and 3x3 box with digits 1-9."
     },
     // Puzzle 2 (Physics Deduction)
     {
@@ -45,9 +46,11 @@ export const PUZZLES = [
     },
     // Puzzle 2
     {
-      q: "4. THE BROKEN CLOCK: Ek analog clock 6 hours 40 minutes aage hai. Clock me minute hand 12 par hai aur hour hand 8 par hai (8:00 dikha raha hai). Scientist ka note hai: 'Jo dikh raha hai woh galat hai, wahi sahi tak le jayega'. Actual time kya hai?",
-      answer: "EIGHT",
-      hint: "Clock hand positions vs mechanical constraint logic."
+      type: "hangman",
+      answer: "done",
+      q: "MEDIUM HANGMAN: Guess the hidden word before 6 incorrect guesses. Win one word to complete this task.",
+      words: ["CASTLE", "BANANA", "TURTLE", "WINDOW", "ROCKET", "GUITAR", "PLANET", "DESERT", "PENCIL", "JUNGLE"],
+      maxMistakes: 6
     },
     // Mini-Game 1
     {
@@ -80,9 +83,9 @@ export const PUZZLES = [
     },
     // Puzzle 2
     {
-      q: "6. THE PHOTOGRAPH: Photo me object aadmi ke LEFT me hai, Photographer RIGHT me khada hai. Photographer photo ko 180° rotate karta hai. Photo me object ab aadmi ke kis side dikhai dega?",
-      answer: "RIGHT",
-      hint: "Image frame/coordinates rotate hone par visual orientation reverse hoti hai."
+      type: "mastermind",
+      answer: "done",
+      q: "EASY MASTERMIND: Crack the four-color code in ten guesses. Colors may repeat."
     },
     // Mini-Game 1
     {
@@ -111,11 +114,12 @@ export const PUZZLES = [
       answer: "LESS",
       hint: "Bayes Theorem: Rare items make false positives higher (P ≈ 15.3%)."
     },
-    // Puzzle 2
+    // Puzzle 2 (Level 1 Sliding Number Puzzle)
     {
-      q: "8. THE ENDLESS SKY: 'Main na kahin dikhta hoon, na mujhe tu chhoo sakta hai. Phir bhi tera sara saaman mere andar rakha reh sakta hai. Tu jaha bhi jaaye — Dilli ho ya Japan, Mujhse tu apni cheezein nikaal sakta hai wahin, ussi pal. Mera koi ek ghar nahi, main hoon hazaaron jagah baanta hua. Bata mera naam?'",
-      answer: "Cloud Storage",
-      hint: "Access your files anywhere online."
+      type: "slidingPuzzle",
+      answer: "done",
+      q: "8. SLIDING PUZZLE — LEVEL 1: Arrange the numbered tiles in order from 1 to 8, with the empty space in the bottom-right corner.",
+      hint: "Move a tile next to the empty space. You can also use the arrow keys."
     },
     // Mini-Game 1
     {

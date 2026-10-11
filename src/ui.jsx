@@ -245,6 +245,8 @@ export function Timer({ endsAt, dur }) {
 
   const pct = Math.max(0, Math.min(100, (rem / dur) * 100));
   const isCritical = rem <= 10;
+  const minutes = Math.floor(rem / 60);
+  const seconds = String(rem % 60).padStart(2, "0");
 
   return (
     <div className="cyber-panel-3d cyber-cut space-y-2 p-3.5 border border-white/10">
@@ -253,7 +255,7 @@ export function Timer({ endsAt, dur }) {
           {isCritical ? "⚠ CRITICAL TIME WARNING" : "PHASE TIMER"}
         </span>
         <span className={"font-bold " + (isCritical ? "text-[#ff0055]" : "text-bone")}>
-          {rem}s
+          {minutes}:{seconds}
         </span>
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/90 p-0.5 border border-white/10">

@@ -5,8 +5,9 @@ import { QRCodeSVG } from "qrcode.react";
 import { auth, db } from "./firebase";
 import { PUZZLES, ok } from "./puzzles";
 import { Modal } from "./ui";
+import PrintRooms from "./print-rooms/PrintRooms";
 
-const DUR = { reveal: 60, task: 1200, discuss: 480, vote: 240 };
+const DUR = { reveal: 60, task: 1200, discuss: 180, vote: 180 };
 
 export default function Admin() {
   const [user, setUser] = useState(undefined);
@@ -236,6 +237,10 @@ export default function Admin() {
   const voted = list.filter((p) => p.vote?.r === r).length;
   const sabN = list.filter((p) => p.power?.r === r).length;
 
+  if (location.hash.startsWith("#/admin/print-rooms")) {
+    return <PrintRooms teams={teams} />;
+  }
+
   if (ph === "end")
     return (
       <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-6 p-6 text-center z-20">
@@ -337,7 +342,12 @@ export default function Admin() {
               <label className="text-white/80">GENERATE SQUADS:</label>
               <input className={boxStyle + " w-20 text-center"} type="number" min="1" max="60" value={n} onChange={(e) => setN(+e.target.value)} />
               <button className={btnPrimary} onClick={createTeams}>CREATE SQUAD ROOMS</button>
+              <a className={btnSecondary} href="#/admin/print-rooms">PRINT SQUAD ROOMS</a>
             </div>
+          )}
+
+          {ph !== "lobby" && (
+            <a className={btnSecondary + " inline-block"} href="#/admin/print-rooms">PRINT SQUAD ROOMS</a>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
