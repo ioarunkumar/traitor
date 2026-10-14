@@ -813,56 +813,94 @@ function Align({ p, onSolve }) {
   );
 }
 
-function Cipher({ p, onSolve }) {
-  const [val, setVal] = useState("");
-  const [err, setErr] = useState("");
+const MEM_ICONS = ["🔍", "🔑", "💣", "🕵️", "🧪", "📡", "🎭", "💎"];
 
-  const submit = (e) => {
-    e.preventDefault();
-    if (ok(val, p.target)) {
-      sfx.win();
-      onSolve();
-    } else {
-      sfx.bad();
-      setErr("DECRYPTION FAILED! SHIFT LETTERS CORRECTLY.");
-      setTimeout(() => setErr(""), 2500);
+function Memory({ p, onSolve }) {
+  const pairs = Math.min(p.pairs || 8, MEM_ICONS.length);
+  const every = p.shuffleEvery || 5;
+  const mk = () => shuf(MEM_ICONS.slice(0, pairs).flatMap((e, k) => [{ k, e }, { k, e }]));
+  const [cards, setCards] = useState(mk);
+  const [open, setOpen] = useState([]);
+  const [matched, setMatched] = useState([]);
+  const [moves, setMoves] = useState(0);
+  const [misses, setMisses] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("Flip two cards to find a matching pair.");
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const flip = (i) => {
+    if (busy || open.includes(i) || matched.includes(cards[i].k)) return;
+    sfx.tick();
+    const next = [...open, i];
+    setOpen(next);
+    if (next.length < 2) return;
+    setMoves((m) => m + 1);
+    const [a, b] = next;
+    if (cards[a].k === cards[b].k) {
+      const done = [...matched, cards[a].k];
+      setMatched(done);
+      setOpen([]);
+      if (done.length === pairs) { setMsg("ALL EVIDENCE MATCHED!"); sfx.win(); onSolve(); }
+      else setMsg("MATCH! " + (pairs - done.length) + " pairs left.");
+      return;
     }
+    const nm = misses + 1;
+    setBusy(true);
+    sfx.bad();
+    setMsg("NO MATCH.");
+    timer.current = setTimeout(() => {
+      setOpen([]);
+      setMisses(nm);
+      if (nm % every === 0) {
+        // rearrange only the cards that are not matched yet
+        setCards((cs) => {
+          const idx = cs.map((_, j) => j).filter((j) => !matched.includes(cs[j].k));
+          const mixed = shuf(idx.map((j) => cs[j]));
+          const out = [...cs];
+          idx.forEach((j, n) => { out[j] = mixed[n]; });
+          return out;
+        });
+        setMsg("ARCHIVE REARRANGED! Hidden cards moved.");
+      } else setMsg((every - (nm % every)) + " wrong guess" + (every - (nm % every) === 1 ? "" : "es") + " until the cards are rearranged.");
+      setBusy(false);
+    }, 800);
   };
 
   return (
-    <div className="space-y-4 rounded-2xl border border-[#00f3ff]/40 bg-black/80 p-5 shadow-2xl">
-      <div className="border-b border-[#00f3ff]/20 pb-2 text-center font-mono text-xs font-bold uppercase tracking-widest text-[#00f3ff]">
-        🔐 CIPHER DECRYPTION
+    <div className="space-y-4 rounded-2xl border border-[#00f3ff]/30 bg-black/80 p-5 shadow-2xl">
+      <div className="flex items-center justify-between border-b border-[#00f3ff]/20 pb-2 font-mono text-xs uppercase">
+        <span className="font-bold tracking-widest text-[#00f3ff]">🗂️ EVIDENCE MATCH</span>
+        <span className="text-[#ffd700]">PAIRS {matched.length}/{pairs} · MOVES {moves}</span>
       </div>
 
-      <p className="font-mono text-xs text-white/80">{p.q}</p>
-      
-      {p.hint && (
-        <p className="text-xs italic text-[#ffd700]">💡 HINT: {p.hint}</p>
-      )}
+      <div className="mx-auto grid max-w-[20rem] grid-cols-4 gap-2" style={{ touchAction: "manipulation" }}>
+        {cards.map((c, i) => {
+          const isMatched = matched.includes(c.k);
+          const up = isMatched || open.includes(i);
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={busy || isMatched}
+              aria-label={up ? c.e : "Hidden card"}
+              onClick={() => flip(i)}
+              className={
+                "aspect-square rounded-xl border-2 text-3xl transition active:scale-90 " +
+                (isMatched
+                  ? "border-[#ffd700]/60 bg-[#ffd700]/15 opacity-70"
+                  : up
+                    ? "border-[#00f3ff] bg-[#00f3ff]/20 shadow-[0_0_14px_rgba(0,243,255,0.5)]"
+                    : "border-[#00f3ff]/30 bg-[#00f3ff]/5 font-mono text-xl text-[#00f3ff]/60")
+              }
+            >
+              {up ? c.e : "?"}
+            </button>
+          );
+        })}
+      </div>
 
-      <form onSubmit={submit} className="space-y-3">
-        <input
-          type="text"
-          value={val}
-          onChange={(e) => setVal(e.target.value)}
-          placeholder="ENTER DECRYPTED CODE..."
-          className="w-full rounded-xl border border-white/20 bg-black/60 px-4 py-3 font-mono text-sm text-white placeholder-white/30 focus:border-[#00f3ff] focus:outline-none"
-        />
-
-        <button
-          type="submit"
-          className="w-full rounded-xl border border-[#00f3ff]/50 bg-[#00f3ff]/20 py-3 font-display text-xs font-bold uppercase tracking-wider text-[#00f3ff] shadow-lg transition hover:bg-[#00f3ff]/30 active:scale-95"
-        >
-          DECRYPT
-        </button>
-      </form>
-
-      {err && (
-        <p className="animate-bounce text-center font-mono text-xs font-bold text-[#ff0055]">
-          ⚠️ {err}
-        </p>
-      )}
+      <p aria-live="polite" className="text-center font-mono text-xs uppercase text-white/70">{msg}</p>
     </div>
   );
 }
@@ -987,16 +1025,16 @@ function SlidingPuzzle({ onSolve }) {
   );
 }
 
-export default function Game({ p, onSolve, jam }) {
+export default function Game({ p, onSolve, jam, storeKey }) {
   if (!p.type) {
     return <RiddleInput p={p} onSolve={onSolve} />;
   }
 
-  const C = { lights: Lights, hack: Hack, hangman: Hangman, mastermind: Mastermind, echo: Echo, wires: Wires, swipe: Swipe, align: Align, cipher: Cipher, sudoku: SudokuGame, slidingPuzzle: SlidingPuzzle }[p.type] || RiddleInput;
+  const C = { lights: Lights, hack: Hack, hangman: Hangman, mastermind: Mastermind, echo: Echo, wires: Wires, swipe: Swipe, align: Align, memory: Memory, sudoku: SudokuGame, slidingPuzzle: SlidingPuzzle }[p.type] || RiddleInput;
   return (
     <div className="relative overflow-hidden rounded-2xl">
       <div className={jam ? "jam" : ""}>
-        <C p={p} onSolve={onSolve} jam={jam} />
+        <C p={p} onSolve={onSolve} jam={jam} storeKey={storeKey} />
       </div>
       {jam && (
         <div className="absolute inset-0 z-20 grid place-items-center rounded-2xl border-2 border-[#ff0055] bg-black/90 backdrop-blur-sm">

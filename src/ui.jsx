@@ -9,6 +9,21 @@ export const RULES = [
   "Sahi Traitor ko catch karne par bonus points milenge. Agar Traitor bach gaya, toh wo points chura ke le jayega!"
 ];
 
+export function NetBanner() {
+  const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    addEventListener("online", on); addEventListener("offline", off);
+    return () => { removeEventListener("online", on); removeEventListener("offline", off); };
+  }, []);
+  if (online) return null;
+  return (
+    <div className="rounded-xl border border-[#ff0055]/60 bg-[#ff0055]/10 p-3 text-center font-mono text-xs text-[#ff0055]">
+      ⚠ NO INTERNET. Check Wi-Fi / mobile data. Your work will sync when you are back online.
+    </div>
+  );
+}
+
 export function Shell({ children }) {
   const [stage, setStage] = useState("landing");
   const [progress, setProgress] = useState(0);
@@ -182,10 +197,14 @@ export function Shell({ children }) {
         </p>
       </header>
 
-      <div className="flex-1 space-y-4">{children}</div>
+      <div className="flex-1 space-y-4"><NetBanner />{children}</div>
 
       <footer className="mt-6 text-center font-mono text-[10px] text-white/30 tracking-widest uppercase">
         SECURE GATEWAY // AUTHORIZED PERSONNEL ONLY
+        <br />
+        <button type="button" onClick={() => location.reload()} className="mt-2 rounded-md border border-white/20 px-3 py-1.5 text-white/60 active:scale-95">
+          Screen stuck? Tap to reload
+        </button>
       </footer>
     </main>
   );

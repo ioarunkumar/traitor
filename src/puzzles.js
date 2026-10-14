@@ -14,9 +14,9 @@ export const PUZZLES = [
     },
     // Puzzle 2 (Physics Deduction)
     {
-      q: "An old-school SMS text message was intercepted. Decode this sequence using a standard phone dialer pad mapping sequence (where 2=ABC, 3=DEF, 4=GHI...):/n 66 - 33 - 99 - 666 - 777 - 2",
+      q: "An old-school SMS text message was intercepted. Decode this sequence using a standard phone dialer pad mapping sequence (where 2=ABC, 3=DEF, 4=GHI...):\n66 - 33 - 99 - 666 - 777 - 2",
       answer: "nexora",
-      hint: "Click below to reveal the traditional telecommunications keypad layout to decipher those code groups visually."
+      hint: "Think of an old phone keypad: 2=ABC, 3=DEF... Pressing a key once gives the first letter on it, twice the second, and so on."
     },
     // Mini-Game 1
     {
@@ -112,8 +112,8 @@ export const PUZZLES = [
   [
     // Puzzle 1
     {
-      q: "A spy left this coded message on a wall. Its final letter is the password to a safe /n O, T, T, F, F, S, S, E, ?/n What is the missing letter?",
-      answer: "N",
+      q: "A spy left this coded message on a wall. Its final letter is the password to a safe:\nO, T, T, F, F, S, S, E, ?\nWhat is the missing letter?",
+      answer: ["N", "Nine"],
       hint: "1,2,3,4,5,...."
     },
     // Puzzle 2 (Level 1 Sliding Number Puzzle)
@@ -125,12 +125,12 @@ export const PUZZLES = [
     },
     // Mini-Game 1
     {
-      type: "cipher",
+      type: "memory",
       answer: "done",
-      target: "TRAITOR",
-      hint: "Shift each letter back by 3 positions (Caesar Cipher).",
-      q: "CIPHER DECRYPTION: Decrypt the intercepted encrypted msg 'WUDLWRU'!",
-      shift: 3
+      pairs: 8,
+      shuffleEvery: 5,
+      hint: "Remember where each card is. Every 5 wrong guesses the hidden cards get rearranged!",
+      q: "EVIDENCE MATCH: Flip cards and match all 8 pairs of evidence. Every 5 wrong guesses the hidden cards are rearranged!"
     },
     // Mini-Game 2
     {

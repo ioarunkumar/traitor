@@ -104,3 +104,33 @@ body::after {
 .radar-sweep {
   animation: sweep 3s linear infinite;
 }
+
+/* ---- Helpers that were referenced in the UI but never defined ---- */
+.noselect {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pop { animation: pop-in 0.25s ease-out; }
+@keyframes pop-in { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.flip { animation: flip-in 0.25s ease-out; }
+@keyframes flip-in { from { transform: rotateX(70deg); opacity: 0; } to { transform: rotateX(0); opacity: 1; } }
+.jam { animation: jam-shake 0.2s infinite; filter: saturate(0.4); }
+@keyframes jam-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+/* ---- Phones: no double-tap zoom, no iOS focus-zoom, lighter effects ---- */
+button, a, input, select, textarea { touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; }
+
+@media (max-width: 640px) {
+  /* iOS Safari zooms into any input whose font-size is under 16px and never zooms back out */
+  input, textarea, select { font-size: 16px !important; }
+  /* backdrop blur + endless animations make cheap Android phones lag badly */
+  .cyber-panel-3d { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .glitch-title, .pulse-btn { animation: none !important; }
+  body::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glitch-title, .pulse-btn, .radar-sweep { animation: none !important; }
+}

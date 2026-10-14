@@ -1,9 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    // BADLO: apni admin email yaha daalo
     function isAdmin() {
-      return request.auth != null && request.auth.token.get('email', '') == 'ADMIN_EMAIL@example.com';
+      return request.auth != null && request.auth.token.get('email', '') == 'icoder.prakash@gmail.com';
     }
     function signedIn() { return request.auth != null; }
 

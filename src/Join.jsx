@@ -7,6 +7,32 @@ import { Shell, Panel, Btn, Timer, RULES, Modal } from "./ui";
 import Game from "./games";
 import { sfx } from "./sfx";
 
+const friendly = (e) => {
+  const c = String(e?.code || e?.message || e);
+  if (c.includes("too-many-requests") || c.includes("quota"))
+    return "Too many people are connecting from this Wi-Fi right now. Switch to MOBILE DATA (turn Wi-Fi off) and tap Try again.";
+  if (c.includes("network")) return "Network problem. Check your internet and tap Try again.";
+  if (c.includes("resource-exhausted")) return "The server is busy. Wait 10 seconds and tap Try again. If it keeps happening, tell the organizers.";
+  if (c.includes("permission-denied")) return "Access denied. Reload the page. If it keeps happening, tell the organizers.";
+  return "Connection problem (" + c + "). Tap Try again.";
+};
+
+function Loading() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 10000); return () => clearTimeout(t); }, []);
+  return (
+    <Shell>
+      <p className="text-center font-mono text-xs text-white/50">INITIALIZING ENCRYPTED SESSION...</p>
+      {slow && (
+        <Panel className="space-y-3 text-center">
+          <p className="font-mono text-xs text-[#ffd700]">Taking too long? Your Wi-Fi may be blocking the game. Try mobile data or reload.</p>
+          <Btn onClick={() => location.reload()}>Reload</Btn>
+        </Panel>
+      )}
+    </Shell>
+  );
+}
+
 const pick = "w-full rounded-xl border p-3.5 text-left font-mono text-sm transition duration-200 active:scale-[0.98] ";
 
 const Moderator = ({ team, r }) => {
@@ -158,11 +184,27 @@ function Task({ me, team, game, uid }) {
   const idx = Object.keys(team.members || {}).sort().indexOf(uid);
   const used = me.used || [], armed = me.power?.r === r ? me.power : null;
 
-  const set = (k, v) => {
+  // Typing used to write to Firestore on every keystroke (200 players = tens of thousands of writes).
+  // Now we write once the player pauses typing, on submit, or when the task screen closes.
+  const pending = useRef(null);
+  const saveTimer = useRef(null);
+  const [saveState, setSaveState] = useState("idle");
+  const flush = () => {
+    clearTimeout(saveTimer.current);
+    if (!pending.current) return;
+    const value = pending.current;
+    pending.current = null;
+    updateDoc(doc(db, "players", uid), { ["answers.r" + r]: value }).catch(() => {});
+  };
+  useEffect(() => () => flush(), []);
+
+  const set = (k, v, now) => {
     const next = ans.map((x, i) => (i === k ? v : x));
     setDone(false);
     setAns(next);
-    updateDoc(doc(db, "players", uid), { ["answers.r" + r]: next }).catch(() => {});
+    pending.current = next;
+    clearTimeout(saveTimer.current);
+    if (now) flush(); else saveTimer.current = setTimeout(flush, 1200);
   };
   const submitAnswer = async (k) => {
     const value = String(ans[k] || "").trim();
@@ -171,7 +213,13 @@ function Task({ me, team, game, uid }) {
     setAns(next);
     setSubmitted((state) => ({ ...state, [k]: true }));
     setDone(true);
-    await updateDoc(doc(db, "players", uid), { ["answers.r" + r]: next });
+    pending.current = null;
+    clearTimeout(saveTimer.current);
+    setSaveState("saving");
+    try {
+      await updateDoc(doc(db, "players", uid), { ["answers.r" + r]: next });
+      setSaveState("ok");
+    } catch { setSaveState("err"); }
   };
   const usePower = async (type, t) => { 
     await updateDoc(doc(db, "players", uid), { power: { r, type, t: t || "" }, used: [...used, type] }); 
@@ -181,8 +229,23 @@ function Task({ me, team, game, uid }) {
   const solve = async (k) => {
     const nx = ans.map((x, i) => (i === k ? pz[k].answer : x));
     setAns(nx);
-    await updateDoc(doc(db, "players", uid), { ["answers.r" + r]: nx });
-    setDone(true);
+    // drop any older typed-answer write so it cannot overwrite the solved mark
+    pending.current = null;
+    clearTimeout(saveTimer.current);
+    setSaveState("saving");
+    try {
+      await updateDoc(doc(db, "players", uid), { ["answers.r" + r]: nx });
+      setDone(true);
+      setSaveState("ok");
+    } catch { setSaveState("err"); }
+  };
+  const resave = async () => {
+    setSaveState("saving");
+    try {
+      await updateDoc(doc(db, "players", uid), { ["answers.r" + r]: ans });
+      setDone(true);
+      setSaveState("ok");
+    } catch { setSaveState("err"); }
   };
 
   const [jam, setJam] = useState(false);
@@ -233,17 +296,17 @@ function Task({ me, team, game, uid }) {
           {p.type ? (
             ans[k] === p.answer ? (
               <div className="rounded-xl border border-[#00f3ff]/60 bg-[#00f3ff]/10 p-3 text-center font-mono font-bold text-[#00f3ff] uppercase">
-                ✓ TASK SOLVED
+                ✓ TASK SOLVED · +40 PTS (credited when the task timer ends)
               </div>
             ) : (
-              <Game p={p} jam={jam} onSolve={() => solve(k)} />
+              <Game p={p} jam={jam} storeKey={uid + "-r" + r + "-p" + k} onSolve={() => solve(k)} />
             )
           ) : p.options ? (
             <div className="space-y-2">
               {p.options.map((o) => (
                 <button 
                   key={o} 
-                  onClick={() => set(k, o)}
+                  onClick={() => set(k, o, true)}
                   className={pick + (ans[k] === o ? "border-[#00f3ff] bg-[#00f3ff]/20 font-bold text-[#00f3ff]" : "border-white/10 bg-black/40 text-bone hover:border-white/20")}
                 >
                   {o}
@@ -268,7 +331,14 @@ function Task({ me, team, game, uid }) {
           {p.hint && <p className="font-mono text-[11px] text-white/50 italic">Hint: {p.hint}</p>}
         </Panel>
       ))}
-      <Btn onClick={async () => { await updateDoc(doc(db, "players", uid), { ["answers.r" + r]: ans }); setDone(true); }}>
+      {saveState === "saving" && <p className="text-center font-mono text-xs text-[#ffd700]">SAVING…</p>}
+      {saveState === "err" && (
+        <div className="space-y-2 rounded-xl border border-[#ff0055]/60 bg-[#ff0055]/10 p-3 text-center font-mono text-xs text-[#ff0055]">
+          SAVE FAILED. Check your internet, then tap retry so your points are not lost.
+          <button type="button" onClick={resave} className="mt-2 block w-full rounded-lg border border-[#ff0055]/60 py-2 font-bold uppercase">Retry save</button>
+        </div>
+      )}
+      <Btn onClick={resave}>
         {done ? "SOLUTIONS LOCKED IN (TAP TO RESEND)" : "LOCK IN SOLUTIONS"}
       </Btn>
     </div>
@@ -396,22 +466,24 @@ export default function Join({ code }) {
   const [game, setGame] = useState(null);
   const [name, setName] = useState("");
   const [typed, setTyped] = useState("");
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState("");        // connection / sign-in problems (full screen, with retry)
+  const [formErr, setFormErr] = useState(""); // registration form problems (shown inside the form)
 
   useEffect(() => {
     if (!code) return;
     return onAuthStateChanged(auth, (u) => {
       if (u) setUid(u.uid);
-      else signInAnonymously(auth).catch((e) => setErr(e.message));
+      else signInAnonymously(auth).catch((e) => setErr(friendly(e)));
     });
   }, [code]);
 
   useEffect(() => {
     if (!uid) return;
+    const bad = (e) => setErr(friendly(e));
     const u = [
-      onSnapshot(doc(db, "teams", code), (s) => setTeam(s.exists() ? s.data() : null)),
-      onSnapshot(doc(db, "players", uid), (s) => setMe(s.exists() ? s.data() : null)),
-      onSnapshot(doc(db, "game", "state"), (s) => setGame(s.data() || { phase: "lobby" })),
+      onSnapshot(doc(db, "teams", code), (s) => setTeam(s.exists() ? s.data() : null), bad),
+      onSnapshot(doc(db, "players", uid), (s) => setMe(s.exists() ? s.data() : null), bad),
+      onSnapshot(doc(db, "game", "state"), (s) => { setErr(""); setGame(s.data() || { phase: "lobby" }); }, bad),
     ];
     return () => u.forEach((f) => f());
   }, [uid, code]);
@@ -456,19 +528,29 @@ export default function Join({ code }) {
       </Shell>
     );
 
-  if (err) return <Shell><Panel><p className="font-mono text-xs text-[#ff0055]">{err}</p></Panel></Shell>;
-  if (!uid || team === undefined || me === undefined || !game) return <Shell><p className="font-mono text-xs text-center text-white/50">INITIALIZING ENCRYPTED SESSION...</p></Shell>;
+  if (err)
+    return (
+      <Shell>
+        <Panel className="space-y-4">
+          <p className="font-mono text-xs leading-relaxed text-[#ff0055]">{err}</p>
+          <Btn onClick={() => location.reload()}>Try again</Btn>
+        </Panel>
+      </Shell>
+    );
+  if (!uid || team === undefined || me === undefined || !game) return <Loading />;
   if (team === null) return <Shell><Panel><p className="font-mono text-xs text-[#ff0055]">INVALID SQUAD CODE. PLEASE VERIFY CODE.</p></Panel></Shell>;
 
   async function join() {
     const n = name.trim();
-    if (n.length < 2) return setErr("Name must be at least 2 characters.");
+    if (n.length < 2) return setFormErr("Name must be at least 2 characters.");
     try {
       await updateDoc(doc(db, "teams", code), { ["members." + uid]: n });
       await setDoc(doc(db, "players", uid), { name: n, teamId: code, role: null, score: 0, wasTraitor: false, ready: false });
-      setErr("");
-    } catch {
-      setErr("Failed to join. Squad room may be locked or full.");
+      setFormErr("");
+    } catch (e) {
+      setFormErr(String(e?.code).includes("permission-denied")
+        ? "Could not join: this squad is full (max 5) or already locked. Ask the organizers for another squad code."
+        : "Could not join. Check your internet and try again.");
     }
   }
 
@@ -482,7 +564,7 @@ export default function Join({ code }) {
           </div>
           <p className="font-mono text-xs text-white/70">Enter operative alias for squad identification:</p>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="OPERATIVE ALIAS" maxLength={20} className={inputStyle} />
-          {err && <p className="font-mono text-xs text-[#ff0055]">{err}</p>}
+          {formErr && <p className="font-mono text-xs text-[#ff0055]">{formErr}</p>}
           <Btn onClick={join}>REGISTER OPERATIVE</Btn>
         </Panel>
       </Shell>

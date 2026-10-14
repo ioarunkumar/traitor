@@ -52,3 +52,7 @@ New mini-games: Wire Fix, Swipe Card, Align Output (with hints). Echo pads glow 
 
 ## v6
 4 rounds (about 2 hours), harder and funnier mini-games, jam blocks input for 6s, steal 30, forge 1 vote, in-app popups, traitor theme.
+
+
+## Latest update
+See `CHANGES.md` (Sudoku fix, new Evidence Match game, 200-player hardening, event-day checklist).

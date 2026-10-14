@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from "firebase/auth";
 import { collection, doc, getDocs, increment, onSnapshot, writeBatch } from "firebase/firestore";
 import { QRCodeSVG } from "qrcode.react";
@@ -6,6 +6,8 @@ import { auth, db } from "./firebase";
 import { PUZZLES, ok } from "./puzzles";
 import { Modal } from "./ui";
 import PrintRooms from "./print-rooms/PrintRooms";
+
+const QR = memo(({ value }) => <QRCodeSVG value={value} size={76} />);
 
 const DUR = { reveal: 60, task: 1200, discuss: 180, vote: 180 };
 
@@ -35,16 +37,36 @@ export default function Admin() {
   const r = game.round || 0, ph = game.phase;
   const ids = (t) => Object.keys(t.members || {}).filter((i) => players[i]);
   const state = (phase, round) => { const s = phase === "result" && round >= PUZZLES.length ? 45 : DUR[phase]; return { phase, round, endsAt: s ? Date.now() + s * 1000 : null, dur: s || null }; };
-  const done = useRef("");
+  // --- phase timer -------------------------------------------------------------------------
+  // One phase change may run only once (timer + SKIP button + double clicks used to be able to
+  // score a round twice). If a run fails (network, quota) it is retried a few seconds later.
+  const running = useRef(false);
+  const ranKey = useRef("");
+  const retryAt = useRef(0);
+  const tick = useRef(() => {});
+  tick.current = () => {
+    if (!game.endsAt || Date.now() < game.endsAt || Date.now() < retryAt.current) return;
+    advance();
+  };
   useEffect(() => {
-    const t = setInterval(() => {
-      const key = ph + r + game.endsAt;
-      if (!game.endsAt || Date.now() < game.endsAt || done.current === key) return;
-      done.current = key;
-      advance();
-    }, 700);
-    return () => clearInterval(t);
-  });
+    // A Web Worker timer keeps ticking even when this tab is in the background (normal timers get throttled).
+    let worker;
+    try {
+      worker = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),700)"], { type: "text/javascript" })));
+      worker.onmessage = () => tick.current();
+    } catch {}
+    const t = setInterval(() => tick.current(), 700);
+    return () => { worker?.terminate(); clearInterval(t); };
+  }, []);
+  // keep the laptop screen awake while the admin desk is open
+  useEffect(() => {
+    let lock;
+    const get = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch {} };
+    get();
+    const vis = () => { if (document.visibilityState === "visible") get(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { document.removeEventListener("visibilitychange", vis); lock?.release?.().catch(() => {}); };
+  }, []);
 
   async function createTeams() {
     const taken = new Set(teams.map((t) => t.code));
@@ -60,6 +82,16 @@ export default function Admin() {
   }
 
   async function startRound(round) {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try { await doStartRound(round); }
+    catch (e) { setMsg("Error: " + e.message); }
+    running.current = false;
+    setBusy(false);
+  }
+
+  async function doStartRound(round) {
     const b = writeBatch(db);
     for (const t of teams) {
       const m = ids(t);
@@ -166,15 +198,25 @@ export default function Admin() {
   }
 
   async function advance() {
+    if (running.current) return;
+    const key = ph + ":" + r + ":" + (game.endsAt || 0);
+    if (ranKey.current === key) return;
+    running.current = true;
+    ranKey.current = key;
     setBusy(true);
     try {
-      if (ph === "lobby") await startRound(1);
+      if (ph === "lobby") await doStartRound(1);
       else if (ph === "reveal") await writeBatchState("task");
       else if (ph === "task") await endTask();
       else if (ph === "discuss") await writeBatchState("vote");
       else if (ph === "vote") await scoreRound();
       else if (ph === "result" && r >= PUZZLES.length) await writeBatchState("end");
-    } catch (e) { setMsg("Error: " + e.message); }
+    } catch (e) {
+      ranKey.current = "";
+      retryAt.current = Date.now() + 4000;
+      setMsg("Error: " + e.message + " (retrying automatically in 4s)");
+    }
+    running.current = false;
     setBusy(false);
   }
   async function writeBatchState(p) { const b = writeBatch(db); b.set(doc(db, "game", "state"), state(p, r)); await b.commit(); }
@@ -267,6 +309,7 @@ export default function Admin() {
         <div>
           <h1 className="glitch-title font-display text-3xl font-black text-[#00f3ff] uppercase tracking-widest">COMMAND CONTROL DESK</h1>
           <p className="font-mono text-xs text-white/50 uppercase">Traitor Hunt Event Master Operations</p>
+          <p className="font-mono text-[11px] text-[#ffd700]">Keep this tab open, plugged in and do not close the laptop lid. Phases advance from this screen.</p>
         </div>
         <div className="flex items-center gap-4 font-mono text-xs">
           <a className="underline text-[#00f3ff] hover:text-white" href="#/rules" target="_blank">Rules Window</a>
@@ -296,7 +339,7 @@ export default function Admin() {
               START ROUND {r + 1} ⚡
             </button>
           ) : game.endsAt && (
-            <button className={btnSecondary} onClick={advance}>
+            <button className={btnSecondary} disabled={busy} onClick={() => advance()}>
               ⚡ SKIP TO NEXT PHASE
             </button>
           )}
@@ -355,7 +398,7 @@ export default function Admin() {
               const m = Object.keys(t.members || {}), link = location.origin + "/#/join/" + t.code;
               return (
                 <article key={t.code} className="cyber-panel-3d cyber-cut flex gap-4 p-4 border border-[#00f3ff]/30">
-                  <div className="rounded-xl bg-white p-2 shadow-lg grid place-items-center"><QRCodeSVG value={link} size={76} /></div>
+                  <div className="rounded-xl bg-white p-2 shadow-lg grid place-items-center"><QR value={link} /></div>
                   <div className="min-w-0 font-mono text-xs space-y-1">
                     <p className="font-display text-lg font-black text-[#00f3ff]">{t.code}{t.locked ? " 🔒" : ""}</p>
                     <p className="text-white/70">{m.length} Members ({m.filter((i) => players[i]?.ready).length} Ready)</p>
