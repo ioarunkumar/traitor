@@ -87,7 +87,7 @@ export default function Admin() {
       const tr = m.find((i) => players[i].role === "traitor");
       const pw = tr && players[tr].power?.r === r ? players[tr].power : null;
       const bad = pw?.type === "corrupt" ? Math.floor(Math.random() * pz.length) : -1;
-      const right = (i, k) => ok(players[i].answers?.["r" + r]?.[k], pz[k].answer);
+      const right = (i, k) => ok(players[i].answers?.["r" + r]?.[k], pz[k].acceptedAnswers || pz[k].answer);
       const counted = (i, k) => k !== bad && right(i, k);
       const solved = pz.filter((_, k) => m.filter((i) => counted(i, k)).length >= Math.ceil(m.length / 2)).length;
       m.forEach((i) => b.update(doc(db, "players", i), { got: { r, n: pz.filter((_, k) => counted(i, k)).length, lost: bad >= 0 && right(i, bad) ? 1 : 0 } }));

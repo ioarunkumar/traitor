@@ -150,6 +150,7 @@ function Task({ me, team, game, uid }) {
   const r = game.round, pz = PUZZLES[r - 1] || [];
   const saved = me.answers?.["r" + r];
   const [ans, setAns] = useState(saved || pz.map(() => ""));
+  const [submitted, setSubmitted] = useState(() => (saved || pz.map(() => "")).map((value) => !!value));
   const [done, setDone] = useState(!!saved);
   const [pickType, setPickType] = useState(null);
   const [ask, setAsk] = useState(null);
@@ -157,7 +158,21 @@ function Task({ me, team, game, uid }) {
   const idx = Object.keys(team.members || {}).sort().indexOf(uid);
   const used = me.used || [], armed = me.power?.r === r ? me.power : null;
 
-  const set = (k, v) => { setDone(false); setAns((a) => a.map((x, i) => (i === k ? v : x))); };
+  const set = (k, v) => {
+    const next = ans.map((x, i) => (i === k ? v : x));
+    setDone(false);
+    setAns(next);
+    updateDoc(doc(db, "players", uid), { ["answers.r" + r]: next }).catch(() => {});
+  };
+  const submitAnswer = async (k) => {
+    const value = String(ans[k] || "").trim();
+    if (!value) return;
+    const next = ans.map((x, i) => (i === k ? value : x));
+    setAns(next);
+    setSubmitted((state) => ({ ...state, [k]: true }));
+    setDone(true);
+    await updateDoc(doc(db, "players", uid), { ["answers.r" + r]: next });
+  };
   const usePower = async (type, t) => { 
     await updateDoc(doc(db, "players", uid), { power: { r, type, t: t || "" }, used: [...used, type] }); 
     setPickType(null); 
@@ -235,13 +250,20 @@ function Task({ me, team, game, uid }) {
                 </button>
               ))}
             </div>
+          ) : submitted[k] ? (
+            <div className="rounded-xl border border-[#00f3ff]/40 bg-[#00f3ff]/10 p-3 font-mono text-sm text-[#00f3ff]">
+              Submitted: {ans[k]}
+            </div>
           ) : (
-            <input 
-              value={ans[k]} 
-              onChange={(e) => set(k, e.target.value)} 
-              placeholder="Type your answer"
-              className="w-full rounded-xl border border-white/20 bg-black/50 p-3 font-mono text-sm text-bone focus:border-[#00f3ff] focus:outline-none" 
-            />
+            <div className="space-y-2">
+              <input 
+                value={ans[k]} 
+                onChange={(e) => set(k, e.target.value)} 
+                placeholder="Type your answer"
+                className="w-full rounded-xl border border-white/20 bg-black/50 p-3 font-mono text-sm text-bone focus:border-[#00f3ff] focus:outline-none" 
+              />
+              <Btn onClick={() => submitAnswer(k)}>SUBMIT ANSWER</Btn>
+            </div>
           )}
           {p.hint && <p className="font-mono text-[11px] text-white/50 italic">Hint: {p.hint}</p>}
         </Panel>

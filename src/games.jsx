@@ -715,12 +715,25 @@ function Swipe({ p, onSolve }) {
   const ref = useRef(null), st = useRef(null);
   const [x, setX] = useState(0), [tg, setTg] = useState(mkT), [msg, setMsg] = useState("SWIPE CARD ACROSS READER"), [okN, setOkN] = useState(0);
 
-  const down = (e) => { e.currentTarget.setPointerCapture(e.pointerId); st.current = { t: Date.now(), x: e.clientX }; };
-  const move = (e) => { if (st.current) setX(Math.max(0, Math.min(e.clientX - st.current.x, ref.current.clientWidth - 100))); };
-  
+  const down = (e) => {
+    if (!ref.current) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    st.current = { t: Date.now(), x: e.clientX };
+  };
+
+  const move = (e) => {
+    if (!st.current || !ref.current) return;
+    e.preventDefault();
+    const max = ref.current.clientWidth - 100;
+    setX(Math.max(0, Math.min(e.clientX - st.current.x, max)));
+  };
+
   const up = (e) => {
     if (!st.current) return;
-    const w = ref.current.clientWidth, dx = e.clientX - st.current.x, dt = Date.now() - st.current.t;
+    const w = ref.current?.clientWidth || 0;
+    const dx = e.clientX - st.current.x;
+    const dt = Date.now() - st.current.t;
     st.current = null; setX(0);
     if (dx < w * 0.6) { sfx.bad(); return setMsg("BAD READ! Swipe completely across."); }
     if (dt < tg - 120) { sfx.bad(); return setMsg("TOO FAST! Smooth swipe required."); }
@@ -735,17 +748,17 @@ function Swipe({ p, onSolve }) {
         <span className="font-bold text-[#00f3ff]">💳 CARD SCANNER</span>
         <span className="text-[#ffd700]">TARGET: {(tg / 1000).toFixed(2)}s</span>
       </div>
-      
+
       <div ref={ref} className="relative h-24 rounded-xl border border-[#00f3ff]/40 bg-black/80 p-2 shadow-inner">
-        <div 
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-          className="noselect absolute top-2 left-2 grid h-20 w-24 cursor-grab place-items-center rounded-xl bg-gradient-to-br from-[#00f3ff] to-[#00b8d4] font-display font-black text-xs tracking-widest text-[#020409] shadow-xl active:cursor-grabbing" 
-          style={{ transform: `translateX(${x}px)` }}
+        <div
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
+          className="noselect absolute top-2 left-2 grid h-20 w-24 cursor-grab place-items-center rounded-xl bg-gradient-to-br from-[#00f3ff] to-[#00b8d4] font-display font-black text-xs tracking-widest text-[#020409] shadow-xl active:cursor-grabbing"
+          style={{ transform: `translateX(${x}px)`, touchAction: "none", userSelect: "none" }}
         >
           KEY CARD
         </div>
       </div>
-      
+
       <p className="text-center font-mono text-xs uppercase text-white/70">
         {msg} ({okN}/{need})
       </p>

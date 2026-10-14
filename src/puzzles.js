@@ -1,10 +1,11 @@
 export const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-export const ok = (given, answer) => norm(given) === norm(answer);
+export const ok = (given, answer) =>
+  (Array.isArray(answer) ? answer : [answer]).some((expected) => norm(given) === norm(expected));
 
 export const PUZZLES = [
   // ================= ROUND 1 =================
   [
-    // Puzzle 1 (Medium Sudoku)
+    // Mini-Game 1 (Medium Sudoku)
     {
       type: "sudoku",
       answer: "done",
@@ -13,9 +14,9 @@ export const PUZZLES = [
     },
     // Puzzle 2 (Physics Deduction)
     {
-      q: "2. THE SHADOW ON THE WALL: Room me lamp ke samne transparent glass bottle rakhi hai. Bottle hatane ke baad bhi wall par dark shape dikh rahi hai. Lamp ON hai, window band hai. Dark shape kis wajah se bani?",
-      answer: "Reflection",
-      hint: "Glass completely invisible nahi hota, light reflect kar sakta hai."
+      q: "An old-school SMS text message was intercepted. Decode this sequence using a standard phone dialer pad mapping sequence (where 2=ABC, 3=DEF, 4=GHI...):/n 66 - 33 - 99 - 666 - 777 - 2",
+      answer: "nexora",
+      hint: "Click below to reveal the traditional telecommunications keypad layout to decipher those code groups visually."
     },
     // Mini-Game 1
     {
@@ -42,7 +43,8 @@ export const PUZZLES = [
     {
       q: "3. THE VANISHING WITNESS: Kapoor murder case (9:00 PM). Cook: 'Main kitchen me tha, Driver garage me dikha'. Driver: 'Main garage me tha, Gardener lawn me dikha'. Gardener: 'Main lawn me tha, andhera tha maine kisi ko nahi dekha'. Electrician record confirm karta hai ki lawn ki light 9:00-9:10 PM off thi. Kaun jhooth bol raha hai?",
       answer: "Driver",
-      hint: "Andhere lawn me Driver Gardener ko kaise dekh sakta tha?"
+      hint: "Andhere lawn me Driver Gardener ko kaise dekh sakta tha?",
+      options: ["Driver", "Cook", "Gardener", "Electrician"]
     },
     // Puzzle 2
     {
@@ -77,9 +79,9 @@ export const PUZZLES = [
   [
     // Puzzle 1
     {
-      q: "5. THE SILENT SENSOR: 4 Sensors hain (L=Light, T=Temperature, P=Pressure, V=Vibration). Exactly ONE sensor faulty hai. Observations: L=NORMAL, T=ABNORMAL, P=NORMAL, V=ABNORMAL. System states: 'Faulty sensor ka naam uski domain se nahi, physical effect se identify karo'. Physical effect kya hai?",
-      answer: "Heat",
-      hint: "Temperature corresponds to Heat."
+      q: "I am the most frequently executed command, yet I write absolutely nothing.\nI possess the greatest surface area of my domain, but I am entirely empty.\nWithout me, your sentences collapse into a single unreadable mass,\nAnd your code becomes a syntax nightmare.\nI am the longest key that unlocks nothing but distance.",
+      acceptedAnswers: ["spacebar", "space bar", "space", "space key"],
+      hint: "Look down at your hands. It's the absolute largest, longest physical target your thumbs rest on while typing this exact answer."
     },
     // Puzzle 2
     {
@@ -110,9 +112,9 @@ export const PUZZLES = [
   [
     // Puzzle 1
     {
-      q: "7. THE IMPOSSIBLE TEST: Ek machine faulty components ko 90% accuracy se identify karti hai, aur healthy ko 95% accuracy se. Factory me sirf 1% components faulty hain. Test result FAULTY aaya. Component ke actually faulty hone ki probability 50% se kam hai ya zyada? (Answer in ONE word: LESS or MORE)",
-      answer: "LESS",
-      hint: "Bayes Theorem: Rare items make false positives higher (P ≈ 15.3%)."
+      q: "A spy left this coded message on a wall. Its final letter is the password to a safe /n O, T, T, F, F, S, S, E, ?/n What is the missing letter?",
+      answer: "N",
+      hint: "1,2,3,4,5,...."
     },
     // Puzzle 2 (Level 1 Sliding Number Puzzle)
     {
